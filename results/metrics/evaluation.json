@@ -73,5 +73,47 @@
     }
   ],
   "model_sha256": "988eac06a4841c33a78ed3d52858ef852f1000f737aaca517258cf4bf54eb671",
-  "best_epoch": 5
+  "best_epoch": 5,
+  "score_band_counts": [
+    {
+      "uninfected": 1408,
+      "parasitized": 30
+    },
+    {
+      "uninfected": 314,
+      "parasitized": 48
+    },
+    {
+      "uninfected": 147,
+      "parasitized": 49
+    },
+    {
+      "uninfected": 62,
+      "parasitized": 45
+    },
+    {
+      "uninfected": 38,
+      "parasitized": 63
+    },
+    {
+      "uninfected": 17,
+      "parasitized": 67
+    },
+    {
+      "uninfected": 14,
+      "parasitized": 95
+    },
+    {
+      "uninfected": 13,
+      "parasitized": 134
+    },
+    {
+      "uninfected": 14,
+      "parasitized": 284
+    },
+    {
+      "uninfected": 18,
+      "parasitized": 2102
+    }
+  ]
 }

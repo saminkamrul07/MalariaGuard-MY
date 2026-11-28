@@ -18,6 +18,12 @@ REFERENCES = {
     "Malaysian Ministry of Health knowlesi guideline": "https://www.moh.gov.my/en/publications-and-reports/policies-act-policies-guide-lines/garis-panduan-umum-kkm/senarai-garis-panduan-umum-awam/garis-panduan-pengurusan-malaria-knowlesi-di-malaysia-edisi-1-2025",
 }
 DISCLAIMER = "AI-generated research output. This report cannot confirm or exclude malaria in a patient."
+PATIENT_RISK_STATUS = "Cannot be estimated from this image"
+PATIENT_RISK_EXPLANATION = (
+    "These image results cannot establish how likely a person is to have malaria. A clinician considers symptoms, "
+    "exposure history and appropriate laboratory testing."
+)
+SCORE_BAND_COUNT = 10
 
 
 @dataclass(frozen=True)
@@ -67,6 +73,9 @@ def analyze_image(image, quality, specimen_type, specimen_id, image_number, mode
         "result": "Unsupported specimen",
         "model_score": None,
         "decision_threshold": None,
+        "patient_infection_risk_status": PATIENT_RISK_STATUS,
+        "patient_infection_risk_explanation": PATIENT_RISK_EXPLANATION,
+        "reference_evidence": None,
         "species": None,
         "developmental_stage": None,
         "parasite_count": None,
@@ -99,6 +108,8 @@ def analyze_image(image, quality, specimen_type, specimen_id, image_number, mode
                 result=result, model_score=score, decision_threshold=threshold,
                 model_id="MobileNetV2 single-cell classifier", model_version=metadata["model_version"],
                 validation_status="Internal Bangladesh cell-level benchmark. Research use only.",
+                reference_evidence=reference_evidence(metadata.get("model_manifest", {}),
+                                                      metadata.get("evaluation"), score),
             )
     report["processing_ms"] = round((perf_counter() - started) * 1000, 1)
     return report
@@ -151,6 +162,59 @@ def explain_image_result(report):
         ),
     }
     return messages[result]
+
+
+def score_band_index(score):
+    """Map scores in [0, 1] to half-open bands, including 1.0 in the last band."""
+    return min(int(score * SCORE_BAND_COUNT), SCORE_BAND_COUNT - 1)
+
+
+def reference_evidence(model_info, evaluation, score):
+    """Compare a score with aggregate benchmark counts for the same verified weights."""
+    if score is None or not evaluation or model_info.get("model_sha256") != evaluation.get("model_sha256"):
+        return None
+    try:
+        splits = model_info["audit"]["splits"]
+        train, test = splits["train"], splits["test"]
+        if (test["images"], test["patients"]) != (evaluation["test_images"], evaluation["test_patients"]):
+            return None
+        evidence = {
+            "training_images": train["images"],
+            "training_patients": train["patients"],
+            "held_out_images": test["images"],
+            "held_out_patients": test["patients"],
+        }
+        bands = evaluation.get("score_band_counts")
+        if not isinstance(bands, list) or len(bands) != SCORE_BAND_COUNT:
+            return evidence
+        for label, totals_key in (("uninfected", "0"), ("parasitized", "1")):
+            counts = [band[label] for band in bands]
+            if any(type(count) is not int or count < 0 for count in counts):
+                return evidence
+            if sum(counts) != test["class_counts"][totals_key]:
+                return evidence
+        index = score_band_index(score)
+        evidence["score_band"] = {
+            "lower": index / SCORE_BAND_COUNT,
+            "upper": (index + 1) / SCORE_BAND_COUNT,
+            "upper_inclusive": index == SCORE_BAND_COUNT - 1,
+            "uninfected": bands[index]["uninfected"],
+            "uninfected_total": test["class_counts"]["0"],
+            "parasitized": bands[index]["parasitized"],
+            "parasitized_total": test["class_counts"]["1"],
+        }
+        return evidence
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def reference_band_description(band):
+    lower, upper = band["lower"], band["upper"]
+    band_label = f"{lower:.2f} to {'below ' if not band['upper_inclusive'] else ''}{upper:.2f}"
+    return (f"Among held-out reference cells, {band['parasitized']:,} of {band['parasitized_total']:,} "
+            f"labelled parasitized cells and {band['uninfected']:,} of {band['uninfected_total']:,} labelled "
+            f"uninfected cells received a score from {band_label}.")
+
 
 
 def occlusion_effects(model, image, original_score, divisions=4):

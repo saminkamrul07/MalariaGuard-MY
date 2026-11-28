@@ -1,5 +1,8 @@
 """Verify result boundaries, research exports, manual calculations and map data."""
 
+import json
+from pathlib import Path
+
 from PIL import Image
 import numpy as np
 import pytest
@@ -7,7 +10,10 @@ import pytest
 from src.epidemiology import CASE_FIELDS, COMBINED_CAPITAL, DATA_DIR, load_boundaries, read_observations
 from src.exposure_assessment import Answers, EMERGENCY, LAB_POSITIVE, assess
 from src.geospatial import case_scene
-from src.microscopy import SINGLE_CELL, analyze_image, explain_image_result, occlusion_effects, technical_quality
+from src.microscopy import (
+    PATIENT_RISK_STATUS, SINGLE_CELL, analyze_image, explain_image_result, occlusion_effects,
+    reference_evidence, score_band_index, technical_quality,
+)
 from src.quantification import thick_density, thin_parasitaemia
 from src.reporting import report_pdf, results_csv
 
@@ -95,3 +101,28 @@ def test_image_result_explains_the_actual_model_or_file_outcome(kind, score, hea
     assert title == headline
     assert detail in description
     assert result["model_score"] == score
+
+
+
+def test_reference_counts_are_from_the_matching_cell_benchmark():
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / "models" / "manifest.json").read_text())
+    evaluation = json.loads((root / "results" / "metrics" / "evaluation.json").read_text())
+    evidence = reference_evidence(manifest, evaluation, .5)
+    assert evidence["training_images"] == 18685
+    assert evidence["held_out_images"] == 4962
+    band = evidence["score_band"]
+    assert (band["lower"], band["upper"], band["upper_inclusive"]) == (.5, .6, False)
+    assert (band["uninfected_total"], band["parasitized_total"]) == (2045, 2917)
+    assert score_band_index(0) == 0 and score_band_index(1) == 9
+    assert reference_evidence(manifest, {**evaluation, "model_sha256": "different"}, .5) is None
+    assert reference_evidence(manifest, evaluation, None) is None
+
+
+def test_cell_status_and_reference_data_do_not_assign_patient_risk():
+    image = pixels()
+    result = analyze_image(image, technical_quality(image), SINGLE_CELL, "test", 1, (model_score(.85), .5), metadata())
+    assert explain_image_result(result)[0] == "Potentially parasitized cell"
+    assert result["patient_infection_risk_status"] == PATIENT_RISK_STATUS
+    assert "appropriate laboratory testing" in result["patient_infection_risk_explanation"]
+    assert PATIENT_RISK_STATUS in results_csv([result])

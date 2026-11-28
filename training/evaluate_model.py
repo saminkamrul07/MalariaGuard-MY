@@ -14,10 +14,19 @@ from sklearn.metrics import (
 )
 
 from src.classifier import file_digest, load_model, model_metadata
+from src.microscopy import SCORE_BAND_COUNT, score_band_index
 from training.train_model import read_batch
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+
+def score_band_counts(labels, scores):
+    counts = [{"uninfected": 0, "parasitized": 0} for _ in range(SCORE_BAND_COUNT)]
+    for label, score in zip(labels, scores, strict=True):
+        class_label = "parasitized" if label == 1 else "uninfected"
+        counts[score_band_index(float(score))][class_label] += 1
+    return counts
 
 
 def extended_metrics(labels, scores, sensitivity, specificity):
@@ -42,6 +51,7 @@ def extended_metrics(labels, scores, sensitivity, specificity):
         "brier_score": float(brier_score_loss(labels, scores)),
         "ece_10_equal_width": float(calibration_error),
         "predictive_values": predictive_values,
+        "score_band_counts": score_band_counts(labels, scores),
     }
 
 

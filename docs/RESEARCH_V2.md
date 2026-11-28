@@ -31,6 +31,12 @@ The saved weights were re-evaluated on all 4,962 held-out cells from 30 patients
 | [Malaysia government MERS 999](https://www.malaysia.gov.my/en/topics/mers-999-emergency-line), [MOH contact](https://www.moh.gov.my/en/contact-us), [MOH District Health Office directory](https://hq.moh.gov.my/fsq/xs/page.php?s=pejabat-kesihatan-daerah) | Official assistance links, checked 28 November 2026. MOH general-enquiries number was confirmed against the contact page. MERS 999 and the hospital and clinic directories were verified through indexed official government pages. |
 | [Surveillance source inventory](DATA_SOURCES.md) | Bundled extracts and boundary file. WHO and KKMNOW were reviewed as discovery sources. The app uses versioned published observations and does not call a live malaria API. |
 
+## Reference evidence for each image
+
+MobileNetV2 scores supported cell crops using patterns learned from the NIH/NLM training split. The results page compares that score with class-labelled aggregate counts from the same model's held-out benchmark. There are ten fixed 0.10-wide intervals. Each includes its lower bound. The last interval includes 1.00. These counts describe how the model scored reference cells and do not measure visual similarity or a patient's probability of infection. The app verifies the model and evaluation identifiers before showing a comparison.
+
+The repository bundles the model and aggregate benchmark results. The upload workflow does not need to download or scan the raw NIH/NLM image archive. The epidemiology datasets support the separate surveillance dashboard. The patient infection risk field remains "Cannot be estimated from this image", with a link to qualitative exposure and symptom assessment.
+
 ## Scientific and technical limits
 
 Automatic smear recognition and out-of-distribution detection, full-field detection, stage/species classification, automated burden, calibrated clinical probability and independent Malaysian validation require additional data and experiments. Technical checks cannot establish whether a photo is microscopy. A user can mislabel an image, so specimen routing must not be relied on for patient care. The existing baseline has no validated patient-level interpretation.

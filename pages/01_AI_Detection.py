@@ -9,7 +9,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.classifier import CELL_LIMITATION, MANIFEST_FILENAME, MODEL_FILENAME, UNTRAINED, ModelError, load_model, model_metadata
-from src.microscopy import SINGLE_CELL, TYPES, analyze_image, explain_image_result, occlusion_effects, technical_quality
+from src.microscopy import (
+    SINGLE_CELL, TYPES, analyze_image, explain_image_result, occlusion_effects, reference_band_description, technical_quality,
+)
 from src.preprocessing import ImageValidationError, decode_image, model_pixels
 from src.references import NLM, RAJARAMAN
 from src.reporting import TITLE, report_pdf
@@ -20,7 +22,7 @@ MAX_IMAGES = 6
 
 @st.cache_resource
 def cached_model(_paths, signature):
-    return load_model(_paths), model_metadata(_paths)["model_sha256"][:12]
+    return load_model(_paths), model_metadata(_paths)
 
 
 def preview_png(image):
@@ -61,6 +63,32 @@ def check_uploads(uploads, fingerprint):
                       state="complete" if qualities else "error")
     st.session_state["cell_upload_checks"] = (fingerprint, qualities, failures)
     return qualities, failures
+
+
+def show_evidence(report):
+    st.markdown("#### Patient infection risk")
+    st.write(f"**{report['patient_infection_risk_status']}**")
+    st.write(report["patient_infection_risk_explanation"])
+    st.page_link("pages/02_Exposure_Assessment.py", label="Review symptoms and exposure factors",
+                 icon=":material/assignment:")
+    with st.expander("Data behind this result", expanded=True):
+        evidence = report["reference_evidence"]
+        if evidence:
+            st.write(f"The model learned from {evidence['training_images']:,} labelled cell crops from "
+                     f"{evidence['training_patients']} people in the NIH/NLM dataset from Bangladesh. "
+                     f"Its benchmark used {evidence['held_out_images']:,} separate cells from "
+                     f"{evidence['held_out_patients']} people.")
+            if band := evidence.get("score_band"):
+                st.write(reference_band_description(band))
+                st.caption("This compares model scores across reference cells. It does not measure image similarity "
+                           "or an individual’s chance of infection.")
+        elif report["model_score"] is not None:
+            st.info("The reference benchmark is unavailable for this installed model.")
+        else:
+            st.write("This image did not receive a cell score, so there is no comparison with the reference cells.")
+        st.caption("Malaysian surveillance records describe regional trends. They are not inputs to the cell model.")
+        source_line(NLM, RAJARAMAN)
+        st.page_link("pages/05_Research_Methodology.py", label="See the benchmark and its limitations")
 
 
 heading("AI Detection", "Screen microscopy images for technical quality and analyse supported single-cell crops.")
@@ -126,7 +154,8 @@ with st.container(key="mg-analysis"):
             reports, previews = [], []
             specimen_id = uuid4().hex[:12]
             with st.status("Preparing the analysis", expanded=True) as status:
-                bundle, version = None, None
+                bundle, manifest = None, {}
+                evaluation = evaluation_record()
                 attempted_load = False
                 for number, quality in qualities.items():
                     image = decode_image(uploads[number - 1].getvalue())
@@ -135,7 +164,7 @@ with st.container(key="mg-analysis"):
                         status.update(label="Loading the local cell model")
                         attempted_load = True
                         try:
-                            bundle, version = cached_model(MODELS, signature)
+                            bundle, manifest = cached_model(MODELS, signature)
                         except ModelError as exc:
                             st.error(str(exc))
                     if candidate and bundle is not None:
@@ -145,7 +174,9 @@ with st.container(key="mg-analysis"):
                     try:
                         report = analyze_image(
                             image, quality, specimen_type, specimen_id, number, bundle,
-                            {"stain": stain, "magnification": magnification, "model_version": version},
+                            {"stain": stain, "magnification": magnification,
+                             "model_version": manifest.get("model_sha256", "")[:12] or None,
+                             "model_manifest": manifest, "evaluation": evaluation},
                         )
                     except ModelError as exc:
                         st.error(f"Image {number} · {exc}")
@@ -201,6 +232,7 @@ with st.container(key="mg-analysis"):
                 a, b = st.columns(2)
                 a.metric("Uncalibrated cell score", f"{score:.3f}")
                 b.metric("Model threshold", f"{report['decision_threshold']:.2f}")
+            show_evidence(report)
             st.caption("Species, stages, localisation and parasite burden are unavailable for this model.")
 
 if cached:
