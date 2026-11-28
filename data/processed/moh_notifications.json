@@ -1,0 +1,243 @@
+{
+  "periods": [
+    {
+      "year": 2025,
+      "start": 1,
+      "end": 4,
+      "cases": 130,
+      "issue": 1,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf",
+      "page": 8,
+      "confirmed": "2026-04-01"
+    },
+    {
+      "year": 2025,
+      "start": 5,
+      "end": 8,
+      "cases": 121,
+      "issue": 1,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf",
+      "page": 8,
+      "confirmed": "2026-04-01"
+    },
+    {
+      "year": 2025,
+      "start": 9,
+      "end": 12,
+      "cases": 158,
+      "issue": 1,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf",
+      "page": 8,
+      "confirmed": "2026-04-01"
+    },
+    {
+      "year": 2025,
+      "start": 13,
+      "end": 17,
+      "cases": 219,
+      "issue": 2,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.22026.pdf",
+      "page": 11,
+      "confirmed": "2026-07-01"
+    },
+    {
+      "year": 2025,
+      "start": 18,
+      "end": 21,
+      "cases": 239,
+      "issue": 2,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.22026.pdf",
+      "page": 11,
+      "confirmed": "2026-07-01"
+    },
+    {
+      "year": 2025,
+      "start": 22,
+      "end": 25,
+      "cases": 241,
+      "issue": 2,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.22026.pdf",
+      "page": 11,
+      "confirmed": "2026-07-01"
+    },
+    {
+      "year": 2026,
+      "start": 1,
+      "end": 4,
+      "cases": 220,
+      "issue": 1,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf",
+      "page": 8,
+      "confirmed": "2026-04-01"
+    },
+    {
+      "year": 2026,
+      "start": 5,
+      "end": 8,
+      "cases": 183,
+      "issue": 1,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf",
+      "page": 8,
+      "confirmed": "2026-04-01"
+    },
+    {
+      "year": 2026,
+      "start": 9,
+      "end": 12,
+      "cases": 187,
+      "issue": 1,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf",
+      "page": 8,
+      "confirmed": "2026-04-01"
+    },
+    {
+      "year": 2026,
+      "start": 13,
+      "end": 17,
+      "cases": 208,
+      "issue": 2,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.22026.pdf",
+      "page": 11,
+      "confirmed": "2026-07-01"
+    },
+    {
+      "year": 2026,
+      "start": 18,
+      "end": 21,
+      "cases": 258,
+      "issue": 2,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.22026.pdf",
+      "page": 11,
+      "confirmed": "2026-07-01"
+    },
+    {
+      "year": 2026,
+      "start": 22,
+      "end": 25,
+      "cases": 237,
+      "issue": 2,
+      "issue_year": 2026,
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.22026.pdf",
+      "page": 11,
+      "confirmed": "2026-07-01"
+    }
+  ],
+  "regions": [
+    {
+      "year": 2026,
+      "start": 1,
+      "end": 12,
+      "regions": [
+        {
+          "region": "Johor",
+          "human": 5,
+          "zoonotic": 1,
+          "cases": 6
+        },
+        {
+          "region": "Kedah",
+          "human": 5,
+          "zoonotic": 2,
+          "cases": 7
+        },
+        {
+          "region": "Kelantan",
+          "human": 12,
+          "zoonotic": 32,
+          "cases": 44
+        },
+        {
+          "region": "Melaka",
+          "human": 1,
+          "zoonotic": 0,
+          "cases": 1
+        },
+        {
+          "region": "Negeri Sembilan",
+          "human": 3,
+          "zoonotic": 6,
+          "cases": 9
+        },
+        {
+          "region": "Pulau Pinang",
+          "human": 8,
+          "zoonotic": 0,
+          "cases": 8
+        },
+        {
+          "region": "Pahang",
+          "human": 3,
+          "zoonotic": 13,
+          "cases": 16
+        },
+        {
+          "region": "Perak",
+          "human": 4,
+          "zoonotic": 23,
+          "cases": 27
+        },
+        {
+          "region": "Perlis",
+          "human": 2,
+          "zoonotic": 0,
+          "cases": 2
+        },
+        {
+          "region": "Sabah",
+          "human": 3,
+          "zoonotic": 294,
+          "cases": 297
+        },
+        {
+          "region": "Sarawak",
+          "human": 33,
+          "zoonotic": 105,
+          "cases": 138
+        },
+        {
+          "region": "Selangor",
+          "human": 8,
+          "zoonotic": 10,
+          "cases": 18
+        },
+        {
+          "region": "Terengganu",
+          "human": 4,
+          "zoonotic": 3,
+          "cases": 7
+        },
+        {
+          "region": "Labuan",
+          "human": 0,
+          "zoonotic": 0,
+          "cases": 0
+        },
+        {
+          "region": "Kuala Lumpur",
+          "human": 9,
+          "zoonotic": 1,
+          "cases": 10
+        }
+      ],
+      "source": "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf",
+      "page": 12,
+      "issue": 1,
+      "issue_year": 2026
+    }
+  ],
+  "checksums": {
+    "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.12026_compressed.pdf": "bc0846fbf698383799e6a19b5d14ca965132c505442c8f4addbca6790368c774",
+    "https://www.moh.gov.my/images/04-penerbitan/buletin/epidemiologi/BULETIN_EPIDEMIOLOGI_BAHAGIAN_KAWALAN_PENYAKIT_BIL.22026.pdf": "8784f22a5c45d097821b3f430b72818212d5cd4efe0fa09bc9b66960a578b93f"
+  }
+}

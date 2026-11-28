@@ -6,7 +6,7 @@ from streamlit.util import calc_md5
 
 from src.classifier import UNTRAINED
 from src.exposure_assessment import EMERGENCY, FEVER_EXPOSURE
-from src import ui
+from src import moh_surveillance, ui
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = {
@@ -14,6 +14,13 @@ PAGES = {
     "surveillance": "Epidemiological Dashboard", "research": "Research and Methodology",
     "about": "About the Project", "reports": "Research Reports", "resources": "Scientific Resources",
 }
+
+
+@pytest.fixture(autouse=True)
+def offline_moh(monkeypatch):
+    def disconnected(*args):
+        raise OSError("Offline test")
+    monkeypatch.setattr(moh_surveillance, "download", disconnected)
 
 
 def app():
@@ -89,7 +96,28 @@ def test_exposure_warning_is_shown_before_submission():
 
 def test_surveillance_3d_and_year_selectors():
     view = open_page(app(), "surveillance")
-    view.select_slider[0].set_value(2024).run()
-    view.radio[0].set_value("3D").run()
+    view.select_slider(key="annual_reporting_year").set_value(2024).run()
+    view.radio(key="annual_moh_map_view").set_value("3D").run()
     assert not view.exception
     assert any("distribution · 2024" in heading.value for heading in view.subheader)
+
+
+
+def test_dashboard_shows_distinct_national_and_regional_2026_coverage(monkeypatch):
+    checks = []
+
+    def unavailable(url, byte_limit):
+        checks.append(url)
+        raise OSError("Offline test")
+
+    monkeypatch.setattr(moh_surveillance, "download", unavailable)
+    view = open_page(app(), "surveillance")
+    assert not view.exception
+    assert any(metric.value == "1,293" and "EW 1–25" in metric.label for metric in view.metric)
+    assert any(metric.value == "1,108" and "same weeks" in metric.label for metric in view.metric)
+    assert any("2026 EW 1–12" in item.value for item in view.subheader)
+    before_refresh = len(checks)
+    view.button(key="refresh_moh").click().run()
+    assert checks[before_refresh:] == [moh_surveillance.INDEX_URL]
+    assert any("last available verified figures" in item.value for item in view.warning)
+    assert not view.exception

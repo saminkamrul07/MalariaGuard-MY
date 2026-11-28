@@ -1,6 +1,6 @@
 # Surveillance and boundary data
 
-The application reads versioned CSVs in `data/processed/` and has no live surveillance feed. The table below and `data/sources.csv` give source locators, dates, geography, definitions and limitations. Source tables were cross-checked against their published PDFs or original journal pages on 26 November 2026.
+The application uses versioned historical CSVs and checks Malaysia's MOH bulletin index for new published malaria tables. The table below and `data/sources.csv` give source locators, dates, geography, definitions and limitations. Source tables were cross-checked against their published PDFs or original journal pages on 26 November 2026.
 
 | File | Original source and period | Coverage and measure |
 | --- | --- | --- |
@@ -9,6 +9,14 @@ The application reads versioned CSVs in `data/processed/` and has no live survei
 | `historical_species.csv` | Hussin et al., published 31 January 2020, Table 3. January 2013 to December 2017. | Malaysia-wide totals across five years, by species or mixed infections. Confirmed cases notified to MOH. |
 | `peninsular_knowlesi.csv` | Phang et al., published 11 December 2020, Table 4, Malaysia total row for the study area. Calendar years 2011–2018. | Confirmed *P. knowlesi* monoinfections reported in Peninsular Malaysia, including imported cases. |
 | `malaysia_adm1.geojson` | geoBoundaries gbOpen ADM1 MYS-ADM1-15666254, simplified, boundary reference year 2017. | Thirteen states and three federal territories, matched by `shapeISO`. Boundaries provide historical geographic context. |
+
+## Latest published MOH data
+
+The **Latest published** tab checks the MOH bulletin index on open, with a 30-minute refresh while the app is open and a manual check button. Updates appear when a supported bulletin is published and its extracted totals reconcile. This is publication-based surveillance. A disruption or unsupported PDF layout falls back to the last verified data available in the session or the bundled snapshot.
+
+At the 28 November 2026 check, issues 1/2026 and 2/2026 supplied **1,293 Malaysia notifications for epidemiological weeks 1–25 of 2026**, compared with **1,108** for the same weeks of 2025. Issue 1 (PDF page 8) reports 590 notifications for 2026 weeks 1–12, and issue 2 (PDF page 11) adds 703 for weeks 13–25. MOH's latest table says its data were confirmed on 1 July 2026. The dashboard shows the table's date separately from the app's source-check timestamp. [MOH bulletin index](https://www.moh.gov.my/penerbitan-dan-laporan/buletin-rujukan/buletin/senarai-buletin/buletin-epidemiologi-bahagian-kawalan-penyakit-4)
+
+The latest verified state and transmission table is issue 1/2026 (PDF page 12), covering **weeks 1–12**. It reports 100 human and 490 zoonotic cases, summing to 590. The regional table omits a separate Putrajaya count. The source data for notification windows and state snapshots are bundled in `data/processed/moh_notifications.json`. Partial-year totals are shown separately from the historical annual series and same-week comparisons use matching windows.
 
 ## Extract and reconcile
 

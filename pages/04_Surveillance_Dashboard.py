@@ -1,16 +1,20 @@
 """Interactive Malaysian malaria surveillance and historical species data."""
 
+from datetime import timedelta
+
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 from src.epidemiology import (
-    CASE_FIELDS, COMBINED_CAPITAL, COUNTRY, DATA_DIR, SPECIES_FIELDS, DataError,
+    CASE_FIELDS, COMBINED_CAPITAL, COUNTRY, DATA_DIR, SPECIES_FIELDS, TOTAL, DataError,
     annual_case_counts, load_boundaries, read_observations, regional_case_counts,
 )
 from src.geospatial import case_scene
+from src.moh_surveillance import INDEX_URL, BulletinError, merge_snapshot, refresh_snapshot, valid_partition
 from src.references import DOSM, GEOGRAPHY, KNOWLESI_STUDY, MOH_BULLETIN, SPECIES_STUDY
 from src.ui import dark_mode, heading, source_line
-from src.visualisation import apply_dark, case_map, case_trend, case_type_chart, category_chart
+from src.visualisation import NAVY, TEAL, apply_dark, case_map, case_trend, case_type_chart, category_chart, style
 
 PLOT_CONFIG = {"displaylogo": False, "scrollZoom": False}
 
@@ -30,6 +34,123 @@ def plot(figure):
     st.plotly_chart(figure, use_container_width=True, theme=None, config=PLOT_CONFIG)
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def check_moh():
+    return refresh_snapshot()
+
+
+def published_periods(data):
+    current_year = max(row["year"] for row in data["periods"])
+    current = [row for row in data["periods"] if row["year"] == current_year]
+    previous = {(row["start"], row["end"]): row for row in data["periods"] if row["year"] == current_year - 1}
+    windows = [(item["start"], item["end"]) for item in current]
+    comparisons = [previous.get(window) for window in windows]
+    comparable = all(comparisons)
+    start, end = windows[0][0], windows[-1][1]
+    covered = f"EW {start}–{end}" if valid_partition(windows, start, end) else "Available reporting windows"
+    first, second = st.columns(2)
+    total = sum(row["cases"] for row in current)
+    first.metric(f"{current_year} notifications · {covered}", f"{total:,}")
+    if comparable:
+        baseline = sum(row["cases"] for row in comparisons)
+        second.metric(f"{current_year - 1} · same weeks", f"{baseline:,}",
+                      delta=f"{total - baseline:+,} in {current_year}", delta_color="off")
+    latest_confirmation = current[-1]["confirmed"]
+    if latest_confirmation:
+        st.caption(f"MOH confirmed the data in the latest window on {latest_confirmation}. "
+                   "Reporting coverage and the date of the source check are shown separately.")
+
+    chart = go.Figure()
+    axis = [f"EW {a}–{b}" for a, b in windows]
+    for year, rows, color in ((current_year - 1, comparisons, NAVY), (current_year, current, TEAL)):
+        if any(rows):
+            chart.add_bar(name=str(year), x=axis, y=[row["cases"] if row else None for row in rows],
+                          marker_color=color, hovertemplate="%{x} · %{y:,} notifications<extra>%{fullData.name}</extra>")
+    style(chart)
+    chart.update_layout(barmode="group", yaxis_title="Reported notifications")
+    plot(chart)
+    st.caption("Each bar covers the epidemiological weeks printed in the source. Blank comparison periods have no matching extract.")
+    with st.expander("Notification counts and bulletins"):
+        frame = pd.DataFrame([{
+            "Year": row["year"], "First week": row["start"], "Last week": row["end"], "Notifications": row["cases"],
+            "MOH confirmed": row["confirmed"], "Bulletin": f"{row['source']}#page={row['page']}",
+        } for row in data["periods"]])
+        st.dataframe(frame, hide_index=True, use_container_width=True,
+                     column_config={"Bulletin": st.column_config.LinkColumn("MOH source")})
+
+
+def published_regions(data):
+    if not data["regions"]:
+        st.info("A verified state and transmission breakdown is unavailable.")
+        return
+    snapshot = max(data["regions"], key=lambda item: (item["year"], item["end"]))
+    year, end = snapshot["year"], snapshot["end"]
+    st.subheader(f"State and transmission breakdown · {year} EW 1–{end}")
+    st.caption("This map and transmission breakdown use the weeks shown here. National notifications above can cover later weeks.")
+    regions = pd.DataFrame(snapshot["regions"])
+    state = st.selectbox("State or territory for latest map", [COUNTRY, *sorted(regions["region"])],
+                         key="latest_moh_state")
+    map_panel, transmission = st.columns([7, 5], gap="medium")
+    with map_panel:
+        view = st.radio("Latest map view", ("2D", "3D"), horizontal=True, key="latest_moh_map_view")
+        counts = regions.assign(year=year, category=TOTAL)
+        try:
+            boundaries = load_boundaries()
+            selected = None if state == COUNTRY else state
+            if view == "3D":
+                st.plotly_chart(case_scene(counts, boundaries, year, selected=selected, dark=dark_mode()),
+                                theme=None, config={"displaylogo": False, "scrollZoom": True})
+            else:
+                plot(case_map(counts, boundaries, year, selected=selected))
+        except DataError as exc:
+            st.info(str(exc))
+    with transmission:
+        selected_regions = regions if state == COUNTRY else regions.loc[regions["region"].eq(state)]
+        categories = pd.DataFrame({"category": ["Human malaria", "Zoonotic malaria"],
+                                   "cases": selected_regions[["human", "zoonotic"]].sum().tolist()})
+        st.markdown(f"**{state} · {int(categories['cases'].sum()):,} notifications**")
+        plot(category_chart(categories, "category", height=235))
+    if "Putrajaya" not in set(regions["region"]):
+        st.caption("The source lists WPKL and provides no separate Putrajaya count. Grey means no separate observation.")
+    with st.expander("View the latest state table"):
+        st.dataframe(regions.rename(columns={"region": "State or reporting unit", "cases": "Notifications",
+                                             "human": "Human malaria", "zoonotic": "Zoonotic malaria"}),
+                     hide_index=True, use_container_width=True)
+    st.markdown(f"[MOH bulletin · state and transmission table]({snapshot['source']}#page={snapshot['page']})")
+
+
+@st.fragment(run_every=timedelta(minutes=30))
+def latest_published():
+    with st.container(border=True, key="panel-live-moh"):
+        st.subheader("Latest published MOH surveillance")
+        st.caption("This view checks the public bulletin index when opened and every 30 minutes while the dashboard is open. Figures update when the app can verify a newly published table.")
+        if st.button("Check for new MOH data", key="refresh_moh"):
+            check_moh.clear()
+        with st.spinner("Checking the MOH bulletin index…"):
+            data, checked, verified, messages = check_moh()
+        previous = st.session_state.get("moh_verified_snapshot")
+        if previous:
+            fresh = {
+                kind: [row for row in data[kind] if f"{row['issue']}/{row['issue_year']}" in verified]
+                for kind in ("periods", "regions")
+            }
+            try:
+                data = merge_snapshot(previous, fresh)
+            except BulletinError:
+                data = previous
+                messages = [*messages, "The new reporting windows conflict with the previous verified snapshot."]
+        st.session_state["moh_verified_snapshot"] = data
+        st.caption(f"Source check attempted {checked:%d %b %Y, %H:%M} MYT.")
+        if verified:
+            st.caption(f"MOH issues verified during the check: {', '.join(verified)}.")
+        if messages:
+            st.warning(" ".join(messages) + " Showing the last available verified figures.")
+        st.markdown(f"[Open the official MOH bulletin index]({INDEX_URL})")
+
+    published_periods(data)
+    published_regions(data)
+
+
 def case_data(data):
     national = annual_case_counts(data, COUNTRY)
     if national.empty:
@@ -38,7 +159,7 @@ def case_data(data):
     with st.container(border=True, key="panel-filters"):
         st.caption(f"Reporting years {min(periods)}–{max(periods)} · Latest reporting year available: {max(periods)}")
         filter_year, filter_state = st.columns(2)
-        year = filter_year.select_slider("Reporting year", periods, value=periods[-1])
+        year = filter_year.select_slider("Reporting year", periods, value=periods[-1], key="annual_reporting_year")
         regions = regional_case_counts(data, year)
         state = filter_state.selectbox("State or territory", [COUNTRY, *sorted(regions["region"])])
     trend = annual_case_counts(data, state)
@@ -68,7 +189,7 @@ def case_data(data):
         if regions["cases"].notna().any():
             try:
                 boundaries = load_boundaries()
-                view = st.radio("Map view", ("2D", "3D"), horizontal=True)
+                view = st.radio("Map view", ("2D", "3D"), horizontal=True, key="annual_moh_map_view")
                 selected = None if state == COUNTRY else state
                 if view == "3D":
                     st.plotly_chart(case_scene(data, boundaries, year, selected=selected, dark=dark_mode()),
@@ -129,7 +250,11 @@ def historical_data():
 
 heading("Epidemiological Dashboard", "Explore Malaysian malaria notifications by year, geography, transmission category and parasite species.")
 with st.container(key="mg-surveillance"):
-    recent_tab, historical_tab, provenance_tab = st.tabs(("Recent surveillance", "Historical species data", "Data provenance"))
+    latest_tab, recent_tab, historical_tab, provenance_tab = st.tabs(
+        ("Latest published", "Annual surveillance", "Historical species data", "Data provenance")
+    )
+    with latest_tab:
+        latest_published()
     with recent_tab:
         try:
             case_data(load("malaysia_cases.csv", CASE_FIELDS))

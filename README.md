@@ -9,7 +9,7 @@ MalariaGuard MY is an undergraduate biomedical sciences research portfolio proje
 - **AI Detection** validates batches of up to six images, screens technical quality, and runs the bundled MobileNetV2 on user-confirmed single-cell crops. An experimental occlusion view shows changes in the model score from masking image tiles. Select **Thin-film field** to screen a full microscope view without cropping. The separate field model marks candidate regions for expert review. [Field model and validation](docs/THIN_SMEAR_FIELD.md)
 - **Exposure Assessment** walks through ten questions in English or Bahasa Melayu and shows emergency guidance immediately when serious warning signs are selected.
 - **Prevention Centre** gives actions, rationales and primary sources for general or questionnaire-matched guidance.
-- **Epidemiological Dashboard** shows annual and state notification counts, interactive 2D and 3D state views, human and zoonotic categories, and historical species and *P. knowlesi* views.
+- **Epidemiological Dashboard** checks official MOH bulletins for the latest notification windows and also shows annual and state counts, interactive 2D and 3D state views, human and zoonotic categories, and historical species and *P. knowlesi* views.
 - **Research Reports** exports a session specimen as PDF, JSON or CSV and provides a separate calculator for independently supplied microscopy counts.
 - **Scientific Resources** covers lifecycle, morphology, film types and knowlesi ecology with linked references.
 - **Research and Methodology** includes the study design, actual benchmark metrics, curves, a confusion matrix, error examples and limitations.
@@ -32,7 +32,7 @@ py -3.12 -m venv .venv
 
 Open the local address printed by Streamlit, usually `http://localhost:8501`. Press **Ctrl+C** in the terminal to stop the app. On Linux or macOS, create the environment with `python3.12 -m venv .venv` and use `.venv/bin/python` in place of the Windows path.
 
-The full thin-smear branch and its GitHub ZIP include both models and the single-cell manifest. Other checkouts need the matching pair under `models/` for inference. The application can read bundled surveillance data and run local inference offline after dependencies have been installed.
+The full thin-smear branch and its GitHub ZIP include both models and the single-cell manifest. Other checkouts need the matching pair under `models/` for inference. The application can read bundled surveillance data and run local inference offline after dependencies have been installed. An internet connection lets the dashboard check MOH for newer bulletins.
 
 ## Architecture
 
