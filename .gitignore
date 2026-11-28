@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+*.py[cod]
+.streamlit/secrets.toml
+data/raw/*
+!data/raw/README.md
+models/runs/
+models/*.keras
+models/manifest.json
+results/private/
+results/full-run/
+results/reproduced/

@@ -1,0 +1,60 @@
+{
+  "created_utc": "2026-11-26T13:12:30.304091+00:00",
+  "threshold": 0.5,
+  "threshold_policy": "Prespecified before training and held-out evaluation.",
+  "class_order": [
+    "Uninfected",
+    "Parasitized"
+  ],
+  "model_sha256": "988eac06a4841c33a78ed3d52858ef852f1000f737aaca517258cf4bf54eb671",
+  "split_sha256": "d6b23ab7077157175aad356420ddbe93243d331c17d3180d425def8305509c4f",
+  "seed": 42,
+  "max_cells_per_patient_class_train_validation": 0,
+  "batch_size": 32,
+  "epochs_requested": 25,
+  "best_epoch": 5,
+  "python": "3.12.14",
+  "tensorflow": "2.19.1",
+  "keras": "3.9.2",
+  "audit": {
+    "mapped_images": 27558,
+    "mapped_patients": 200,
+    "mapped_class_counts": {
+      "0": 13779,
+      "1": 13779
+    },
+    "cross_patient_or_conflicting_rows_excluded": 0,
+    "same_patient_duplicates_removed": 0,
+    "splits": {
+      "test": {
+        "patients": 30,
+        "images": 4962,
+        "class_counts": {
+          "1": 2917,
+          "0": 2045
+        }
+      },
+      "train": {
+        "patients": 140,
+        "images": 18685,
+        "class_counts": {
+          "0": 9671,
+          "1": 9014
+        }
+      },
+      "validation": {
+        "patients": 30,
+        "images": 3911,
+        "class_counts": {
+          "0": 2063,
+          "1": 1848
+        }
+      }
+    },
+    "inputs_sha256": {
+      "cell_images.zip": "0a949556b2414159b5100192609805376654c4266d8d187be9b1922fad43c668",
+      "patientid_cellmapping_uninfected.csv": "a8577b21e7154724f4bbd18326218e2c63a99b22ab372b79a7530d36df6dab78",
+      "patientid_cellmapping_parasitized.csv": "d0367e513397404e980baee2a641bce9ce329a22e62ea9007962dfca2f8418d3"
+    }
+  }
+}

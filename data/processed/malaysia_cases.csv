@@ -1,0 +1,101 @@
+year,region,category,cases,source_id
+2020,Malaysia,All malaria,2839,DOSM25
+2021,Malaysia,All malaria,3688,DOSM25
+2022,Malaysia,All malaria,2807,DOSM25
+2023,Malaysia,All malaria,3629,DOSM25
+2024,Malaysia,All malaria,2384,DOSM25
+2020,Johor,All malaria,28,DOSM25
+2021,Johor,All malaria,15,DOSM25
+2022,Johor,All malaria,52,DOSM25
+2023,Johor,All malaria,54,DOSM25
+2024,Johor,All malaria,30,DOSM25
+2020,Kedah,All malaria,13,DOSM25
+2021,Kedah,All malaria,8,DOSM25
+2022,Kedah,All malaria,21,DOSM25
+2023,Kedah,All malaria,39,DOSM25
+2024,Kedah,All malaria,13,DOSM25
+2020,Kelantan,All malaria,111,DOSM25
+2021,Kelantan,All malaria,124,DOSM25
+2022,Kelantan,All malaria,163,DOSM25
+2023,Kelantan,All malaria,236,DOSM25
+2024,Kelantan,All malaria,124,DOSM25
+2020,Melaka,All malaria,0,DOSM25
+2021,Melaka,All malaria,0,DOSM25
+2022,Melaka,All malaria,2,DOSM25
+2023,Melaka,All malaria,10,DOSM25
+2024,Melaka,All malaria,2,DOSM25
+2020,Negeri Sembilan,All malaria,12,DOSM25
+2021,Negeri Sembilan,All malaria,14,DOSM25
+2022,Negeri Sembilan,All malaria,35,DOSM25
+2023,Negeri Sembilan,All malaria,62,DOSM25
+2024,Negeri Sembilan,All malaria,14,DOSM25
+2020,Pahang,All malaria,74,DOSM25
+2021,Pahang,All malaria,104,DOSM25
+2022,Pahang,All malaria,82,DOSM25
+2023,Pahang,All malaria,102,DOSM25
+2024,Pahang,All malaria,63,DOSM25
+2020,Perak,All malaria,99,DOSM25
+2021,Perak,All malaria,94,DOSM25
+2022,Perak,All malaria,84,DOSM25
+2023,Perak,All malaria,134,DOSM25
+2024,Perak,All malaria,76,DOSM25
+2020,Perlis,All malaria,0,DOSM25
+2021,Perlis,All malaria,0,DOSM25
+2022,Perlis,All malaria,2,DOSM25
+2023,Perlis,All malaria,5,DOSM25
+2024,Perlis,All malaria,0,DOSM25
+2020,Pulau Pinang,All malaria,2,DOSM25
+2021,Pulau Pinang,All malaria,2,DOSM25
+2022,Pulau Pinang,All malaria,7,DOSM25
+2023,Pulau Pinang,All malaria,59,DOSM25
+2024,Pulau Pinang,All malaria,24,DOSM25
+2020,Sabah,All malaria,1537,DOSM25
+2021,Sabah,All malaria,2204,DOSM25
+2022,Sabah,All malaria,1516,DOSM25
+2023,Sabah,All malaria,1860,DOSM25
+2024,Sabah,All malaria,1254,DOSM25
+2020,Sarawak,All malaria,862,DOSM25
+2021,Sarawak,All malaria,1057,DOSM25
+2022,Sarawak,All malaria,738,DOSM25
+2023,Sarawak,All malaria,818,DOSM25
+2024,Sarawak,All malaria,599,DOSM25
+2020,Selangor,All malaria,68,DOSM25
+2021,Selangor,All malaria,29,DOSM25
+2022,Selangor,All malaria,50,DOSM25
+2023,Selangor,All malaria,149,DOSM25
+2024,Selangor,All malaria,115,DOSM25
+2020,Terengganu,All malaria,28,DOSM25
+2021,Terengganu,All malaria,36,DOSM25
+2022,Terengganu,All malaria,32,DOSM25
+2023,Terengganu,All malaria,65,DOSM25
+2024,Terengganu,All malaria,30,DOSM25
+2020,Kuala Lumpur incl. Putrajaya,All malaria,5,DOSM25
+2021,Kuala Lumpur incl. Putrajaya,All malaria,1,DOSM25
+2022,Kuala Lumpur incl. Putrajaya,All malaria,23,DOSM25
+2023,Kuala Lumpur incl. Putrajaya,All malaria,34,DOSM25
+2024,Kuala Lumpur incl. Putrajaya,All malaria,39,DOSM25
+2020,Labuan,All malaria,0,DOSM25
+2021,Labuan,All malaria,0,DOSM25
+2022,Labuan,All malaria,0,DOSM25
+2023,Labuan,All malaria,2,DOSM25
+2024,Labuan,All malaria,1,DOSM25
+2025,Malaysia,All malaria,2592,MOHB25
+2025,Johor,All malaria,34,MOHB25
+2025,Kedah,All malaria,25,MOHB25
+2025,Kelantan,All malaria,225,MOHB25
+2025,Melaka,All malaria,6,MOHB25
+2025,Negeri Sembilan,All malaria,28,MOHB25
+2025,Pulau Pinang,All malaria,38,MOHB25
+2025,Pahang,All malaria,99,MOHB25
+2025,Perak,All malaria,74,MOHB25
+2025,Perlis,All malaria,1,MOHB25
+2025,Sabah,All malaria,1192,MOHB25
+2025,Sarawak,All malaria,675,MOHB25
+2025,Selangor,All malaria,149,MOHB25
+2025,Terengganu,All malaria,21,MOHB25
+2025,Labuan,All malaria,0,MOHB25
+2025,Kuala Lumpur,All malaria,25,MOHB25
+2024,Malaysia,Zoonotic malaria,1932,MOHB25
+2024,Malaysia,Human malaria,452,MOHB25
+2025,Malaysia,Zoonotic malaria,2088,MOHB25
+2025,Malaysia,Human malaria,504,MOHB25

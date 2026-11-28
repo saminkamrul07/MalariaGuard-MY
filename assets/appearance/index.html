@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Appearance preference</title></head>
+<body>
+<script>
+  const storageKey = "MalariaGuardMY.appearance";
+  const send = (type, payload = {}) =>
+    window.parent.postMessage({ isStreamlitMessage: true, type, ...payload }, window.location.origin);
+  let triedReading = false;
+  let retry;
+  let ready = false;
+  const readyRetry = setInterval(() => {
+    if (ready) {
+      clearInterval(readyRetry);
+    } else {
+      send("streamlit:componentReady", { apiVersion: 1 });
+    }
+  }, 250);
+  setTimeout(() => clearInterval(readyRetry), 2000);
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.origin !== window.location.origin ||
+        event.data?.type !== "streamlit:render") return;
+
+    ready = true;
+    const preference = event.data.args.preference;
+    try {
+      if (typeof preference === "boolean") {
+        clearInterval(retry);
+        localStorage.setItem(storageKey, preference ? "dark" : "light");
+      } else if (!triedReading) {
+        triedReading = true;
+        const value = localStorage.getItem(storageKey);
+        if (value !== null) {
+          // An initial route change can replace the component registration during hydration.
+          retry = setInterval(() => {
+            send("streamlit:setComponentValue", { value: value === "dark", dataType: "json" });
+          }, 250);
+          setTimeout(() => clearInterval(retry), 2000);
+        }
+      }
+    } catch {
+      // Streamlit session state still holds the preference if browser storage is unavailable.
+    }
+    send("streamlit:setFrameHeight", { height: 0 });
+  });
+
+  send("streamlit:componentReady", { apiVersion: 1 });
+</script>
+</body>
+</html>
