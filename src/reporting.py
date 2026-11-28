@@ -16,11 +16,15 @@ def results_csv(reports):
     fields = ("specimen_id", "image_number", "analyzed_utc", "supplied_specimen_type", "result",
               "model_score", "decision_threshold", "model_id", "model_version", "validation_status",
               "patient_infection_risk_status", "patient_infection_risk_explanation",
+              "field_regions_screened", "field_regions_flagged",
               "species", "developmental_stage", "parasite_count", "parasite_density", "parasitaemia")
     stream = StringIO(newline="")
     writer = csv.DictWriter(stream, fields, extrasaction="ignore")
     writer.writeheader()
-    writer.writerows(reports)
+    for report in reports:
+        field = report.get("field_analysis")
+        counts = {"field_regions_screened": field["assessed"], "field_regions_flagged": len(field["flagged"])} if field else {}
+        writer.writerow({**report, **counts})
     return stream.getvalue()
 
 
@@ -41,6 +45,11 @@ def report_pdf(reports, previews):
                 if band := evidence.get("score_band"):
                     reference_lines.append(reference_band_description(band))
                     reference_lines.append("Counts describe reference cells, not an individual’s infection risk.")
+            field = result.get("field_analysis")
+            if field:
+                reference_lines.append(f"Full thin-smear field: {field['assessed']} candidate regions screened, "
+                                       f"{len(field['flagged'])} flagged for review.")
+                reference_lines.append(f"Source: {field['dataset']}.")
             lines = [
                 DISCLAIMER,
                 "",
@@ -59,7 +68,7 @@ def report_pdf(reports, previews):
                 f"Model: {result['model_id'] or 'Not run'} | Version: {result['model_version'] or 'Not available'}",
                 f"Uncalibrated cell score: {f'{score:.3f}' if score is not None else 'Unavailable'}",
                 f"Decision threshold: {result['decision_threshold'] if score is not None else 'Unavailable'}",
-                "Species, stage, localisation, parasite counts, density and parasitaemia: unavailable.",
+                "Species, stage, confirmed parasite counts, density and parasitaemia: unavailable.",
                 result["validation_status"],
                 result["clinical_referral"],
                 *result["limitations"][1:],
@@ -72,7 +81,14 @@ def report_pdf(reports, previews):
             preview_height = min(.39, .83 - len(rows) * 14 / (11.69 * 72))
             axes = figure.add_axes([.07, .055, .55, preview_height])
             axes.imshow(preview)
-            axes.set_title("Submitted image preview · no localisation overlay", fontsize=9)
+            if field and field["flagged"]:
+                width, height = result["dimensions_px"]
+                axes.scatter([p["x"] * preview.width / width for p in field["flagged"]],
+                             [p["y"] * preview.height / height for p in field["flagged"]],
+                             facecolors="none", edgecolors="#00b798", linewidths=1.0, s=25)
+                axes.set_title("Teal rings mark candidate regions for review", fontsize=9)
+            else:
+                axes.set_title("Submitted image preview", fontsize=9)
             axes.axis("off")
             pdf.savefig(figure)
     return output.getvalue()

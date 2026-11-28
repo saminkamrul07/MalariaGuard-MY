@@ -1,5 +1,7 @@
 # MalariaGuard MY research V2
 
+This page documents the V2 baseline. See the [later full thin-smear workflow](THIN_SMEAR_FIELD.md) for the separate field model.
+
 ## Implemented workflows
 
 | Area | Scope |

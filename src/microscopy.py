@@ -11,7 +11,8 @@ from src.classifier import CELL_LIMITATION, ModelError, predict_cell
 from src.preprocessing import model_pixels
 
 SINGLE_CELL = "Single cropped red blood cell from a thin film"
-TYPES = ("Unknown or other", SINGLE_CELL, "Thin-film field", "Thick-film field", "Non-microscopy image")
+THIN_FIELD = "Thin-film field"
+TYPES = ("Unknown or other", SINGLE_CELL, THIN_FIELD, "Thick-film field", "Non-microscopy image")
 REFERENCES = {
     "WHO parasite counting SOP": "https://www.who.int/publications/i/item/HTM-GMP-MM-SOP-09",
     "NLM malaria dataset": "https://data.lhncbc.nlm.nih.gov/public/Malaria/index.html",
@@ -34,20 +35,30 @@ class Quality:
     median_brightness: float
 
 
-def technical_quality(image: Image.Image) -> Quality:
+def technical_quality(image: Image.Image, *, thin_field=False) -> Quality:
     """Use deterministic engineering checks for gross failures, without clinical quality claims."""
     preview = image.convert("L")
     preview.thumbnail((256, 256), Image.Resampling.BILINEAR)
     pixels = np.asarray(preview, dtype=np.float32)
-    low, high = np.percentile(pixels, (5, 95))
-    median = float(np.median(pixels))
+    visible = pixels > 35 if thin_field else np.ones(pixels.shape, dtype=bool)
+    values = pixels[visible]
+    if values.size < .15 * pixels.size:
+        return Quality("Insufficient image quality", 0.0, 0.0, 0.0)
+    low, high = np.percentile(values, (5, 95))
+    median = float(np.median(values))
     focus = 0.0
     if min(pixels.shape) >= 3:
         center = pixels[1:-1, 1:-1]
-        laplacian = pixels[1:-1, :-2] + pixels[1:-1, 2:] + pixels[:-2, 1:-1] + pixels[2:, 1:-1] - 4 * center
-        focus = float(np.var(laplacian))
+        neighbours = (pixels[1:-1, :-2], pixels[1:-1, 2:], pixels[:-2, 1:-1], pixels[2:, 1:-1])
+        laplacian = sum(neighbours) - 4 * center
+        focus_area = visible[1:-1, 1:-1]
+        if thin_field:
+            focus_area = focus_area & np.logical_and.reduce([pixel > 35 for pixel in neighbours])
+        if focus_area.any():
+            focus = float(np.var(laplacian[focus_area]))
     span = float(high - low)
-    if min(image.size) < 32 or span < 8 or focus < 1:
+    min_edge = 440 if thin_field else 32
+    if min(image.size) < min_edge or span < 8 or focus < 1:
         status = "Insufficient image quality"
     elif min(image.size) < 64 or span < 24 or focus < 5 or median < 24 or median > 240:
         status = "Limited quality"
@@ -131,6 +142,25 @@ def explain_image_result(report):
                 "The app checked the file and image quality. It needs a confirmed single-cell crop "
                 "before it can run the AI model.")
     messages = {
+        "Thin-smear candidates flagged": (
+            "Candidate regions flagged",
+            "The field model marked areas for expert review. A flag is a model finding. "
+            "Stain, cell overlap and other structures can resemble parasites.",
+        ),
+        "No thin-smear candidates flagged": (
+            "No candidate regions flagged",
+            "The model flagged none of the regions it examined. It can miss parasites or miss cells "
+            "during region selection. This finding cannot rule out malaria.",
+        ),
+        "Thin-smear field inconclusive": (
+            "No suitable cell regions found",
+            "The app could not find regions suitable for field screening. A detailed, focused image "
+            "from a stained thin smear is needed for this workflow.",
+        ),
+        "Thin-smear field model unavailable": (
+            "Thin-smear model unavailable",
+            "The app checked the image quality. The model for full thin-smear fields could not be loaded.",
+        ),
         "Cell classified as potentially parasitized": (
             "Potentially parasitized cell",
             "The model found a pattern in this cell similar to parasitized cells in its training data. "

@@ -8,13 +8,14 @@ from uuid import uuid4
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.classifier import CELL_LIMITATION, MANIFEST_FILENAME, MODEL_FILENAME, UNTRAINED, ModelError, load_model, model_metadata
+from src.classifier import CELL_LIMITATION, MANIFEST_FILENAME, MODEL_FILENAME, UNTRAINED, ModelError, file_digest, load_model, model_metadata
 from src.microscopy import (
-    SINGLE_CELL, TYPES, analyze_image, explain_image_result, occlusion_effects, reference_band_description, technical_quality,
+    SINGLE_CELL, THIN_FIELD, TYPES, analyze_image, explain_image_result, occlusion_effects, reference_band_description, technical_quality,
 )
 from src.preprocessing import ImageValidationError, decode_image, model_pixels
 from src.references import NLM, RAJARAMAN
 from src.reporting import TITLE, report_pdf
+from src.thin_smear import BUNDLE_FILENAME, DATASET_URL, add_field_findings, load_field_model
 from src.ui import MODELS, evaluation_record, heading, source_line
 
 MAX_IMAGES = 6
@@ -44,9 +45,10 @@ def outcome(label, title, description):
         st.write(description)
 
 
-def check_uploads(uploads, fingerprint):
+def check_uploads(uploads, fingerprint, thin_field):
+    check_key = (fingerprint, thin_field)
     prior = st.session_state.get("cell_upload_checks")
-    if prior and prior[0] == fingerprint:
+    if prior and prior[0] == check_key:
         return prior[1:]
 
     qualities, failures = {}, {}
@@ -58,10 +60,10 @@ def check_uploads(uploads, fingerprint):
             except ImageValidationError as exc:
                 failures[number] = str(exc)
             else:
-                qualities[number] = technical_quality(image)
+                qualities[number] = technical_quality(image, thin_field=thin_field)
         status.update(label=f"File checks complete · {len(qualities)} of {len(uploads)} readable",
                       state="complete" if qualities else "error")
-    st.session_state["cell_upload_checks"] = (fingerprint, qualities, failures)
+    st.session_state["cell_upload_checks"] = (check_key, qualities, failures)
     return qualities, failures
 
 
@@ -73,7 +75,17 @@ def show_evidence(report):
                  icon=":material/assignment:")
     with st.expander("Data behind this result", expanded=True):
         evidence = report["reference_evidence"]
-        if evidence:
+        if field := report.get("field_analysis"):
+            held_out = field["held_out"]
+            st.write(f"The separate field model was evaluated on {held_out['fields']} microscope fields "
+                     f"from {held_out['patients']} held-out patients. It matched "
+                     f"{held_out['matched_positive_cells']:,} of {held_out['annotated_positive_cells']:,} "
+                     f"annotated parasitized cells and flagged {held_out['unmatched_flagged_regions']:,} other regions.")
+            other = held_out["fields"] - held_out["positive_fields"]
+            st.caption(f"It also flagged regions in {held_out['other_fields_with_a_flag']} of {other} fields "
+                       "with no annotated parasitized cells. Flags require expert review.")
+            st.markdown(f"[Courtesy of the U.S. National Library of Medicine · thin-smear field dataset]({DATASET_URL})")
+        elif evidence:
             st.write(f"The model learned from {evidence['training_images']:,} labelled cell crops from "
                      f"{evidence['training_patients']} people in the NIH/NLM dataset from Bangladesh. "
                      f"Its benchmark used {evidence['held_out_images']:,} separate cells from "
@@ -86,12 +98,14 @@ def show_evidence(report):
             st.info("The reference benchmark is unavailable for this installed model.")
         else:
             st.write("This image did not receive a cell score, so there is no comparison with the reference cells.")
-        st.caption("Malaysian surveillance records describe regional trends. They are not inputs to the cell model.")
-        source_line(NLM, RAJARAMAN)
-        st.page_link("pages/05_Research_Methodology.py", label="See the benchmark and its limitations")
+        st.caption("Malaysian surveillance records describe regional trends. They are not inputs to the image models.")
+        if not report.get("field_analysis"):
+            source_line(NLM, RAJARAMAN)
+        if not report.get("field_analysis"):
+            st.page_link("pages/05_Research_Methodology.py", label="See the cell benchmark and its limitations")
 
 
-heading("AI Detection", "Screen microscopy images for technical quality and analyse supported single-cell crops.")
+heading("AI Detection", "Analyse a complete thin-smear microscope field or a cropped red blood cell.")
 st.warning(CELL_LIMITATION)
 
 try:
@@ -100,6 +114,12 @@ try:
 except OSError:
     signature = None
     st.warning(UNTRAINED if evaluation_record() is None else "The trained model is not installed in this app.")
+
+field_path = MODELS / BUNDLE_FILENAME
+try:
+    field_signature = field_path.stat().st_mtime_ns
+except OSError:
+    field_signature = None
 
 with st.container(key="mg-analysis"):
     input_column, output_column = st.columns(2)
@@ -111,10 +131,12 @@ with st.container(key="mg-analysis"):
             help="Up to six single-frame files. Each file is limited to 8 MB and 16 megapixels.",
         )
         specimen_type = st.selectbox("Supplied image type", TYPES,
-                                     help="Full fields and unknown inputs receive a quality report. Only confirmed single-cell crops are routed to the cell model.")
+                                     help="Select Thin-film field to analyse a complete microscope view. Thick-film fields receive a quality review.")
         confirmed = specimen_type != SINGLE_CELL or st.checkbox(
             "These images each contain one segmented red blood cell from a thin blood film."
         )
+        if specimen_type == THIN_FIELD:
+            st.caption("Upload a sharp, Giemsa-stained thin-smear microscope view. You can upload up to six views of the same specimen without cropping individual cells.")
         with st.expander("Advanced analysis"):
             stain = st.selectbox("Staining method", ("Unknown", "Giemsa", "Wright–Giemsa", "Other"))
             magnification = st.selectbox("Supplied total microscope magnification", ("Unknown", "400×", "600×", "1000×", "Other"))
@@ -126,7 +148,7 @@ with st.container(key="mg-analysis"):
             st.error(f"Choose no more than {MAX_IMAGES} images at a time.")
         elif uploads:
             fingerprint = tuple(sha256(upload.getbuffer()).hexdigest() for upload in uploads)
-            qualities, failures = check_uploads(uploads, fingerprint)
+            qualities, failures = check_uploads(uploads, fingerprint, specimen_type == THIN_FIELD)
             st.caption(f"Upload status · {len(qualities)} of {len(uploads)} files readable")
             for number in range(1, len(uploads) + 1):
                 if number in failures:
@@ -141,7 +163,8 @@ with st.container(key="mg-analysis"):
         if uploads:
             st.button("Clear specimen and reports", on_click=clear_uploads)
 
-    key = (fingerprint, signature, specimen_type, stain, magnification) if qualities and confirmed else None
+    model_signature = field_signature if specimen_type == THIN_FIELD else signature
+    key = (fingerprint, model_signature, specimen_type, stain, magnification) if qualities and confirmed else None
     cached = st.session_state.get("cell_analysis")
     if cached and cached["key"] != key:
         if uploads:
@@ -157,6 +180,17 @@ with st.container(key="mg-analysis"):
                 bundle, manifest = None, {}
                 evaluation = evaluation_record()
                 attempted_load = False
+                field_model, field_version = None, None
+                if specimen_type == THIN_FIELD and any(
+                    quality.status != "Insufficient image quality" for quality in qualities.values()
+                ):
+                    status.update(label="Loading the model for full thin-smear fields")
+                    try:
+                        field_model = load_field_model(field_path)
+                        field_version = file_digest(field_path)[:12]
+                    except (ModelError, OSError):
+                        field_model = None
+                        st.warning("The thin-smear field model could not be loaded.")
                 for number, quality in qualities.items():
                     image = decode_image(uploads[number - 1].getvalue())
                     candidate = specimen_type == SINGLE_CELL and quality.status == "Passed basic technical checks"
@@ -167,7 +201,9 @@ with st.container(key="mg-analysis"):
                             bundle, manifest = cached_model(MODELS, signature)
                         except ModelError as exc:
                             st.error(str(exc))
-                    if candidate and bundle is not None:
+                    if specimen_type == THIN_FIELD and field_model is not None:
+                        status.update(label=f"Searching the thin-smear field · Image {number} of {len(uploads)}")
+                    elif candidate and bundle is not None:
                         status.update(label=f"Running the AI cell model · Image {number} of {len(uploads)}")
                     else:
                         status.update(label=f"Preparing image quality findings · Image {number} of {len(uploads)}")
@@ -178,10 +214,13 @@ with st.container(key="mg-analysis"):
                              "model_version": manifest.get("model_sha256", "")[:12] or None,
                              "model_manifest": manifest, "evaluation": evaluation},
                         )
+                        if specimen_type == THIN_FIELD:
+                            add_field_findings(report, image, field_model, field_version)
                     except ModelError as exc:
                         st.error(f"Image {number} · {exc}")
                         continue
                     image.thumbnail((1000, 1000))
+                    report["preview_dimensions_px"] = list(image.size)
                     reports.append(report)
                     previews.append(preview_png(image))
                 if reports:
@@ -205,13 +244,15 @@ with st.container(key="mg-analysis"):
             elif failures and not qualities:
                 outcome("Upload status", "Unreadable image", "The app could not open the uploaded file. Choose a readable image in a supported format.")
             elif qualities:
-                if specimen_type == SINGLE_CELL and confirmed:
+                if specimen_type == THIN_FIELD:
+                    detail = "Select Analyse Image to screen the full thin-smear field and see flagged regions for review."
+                elif specimen_type == SINGLE_CELL and confirmed:
                     detail = "Select Analyse Image to run the cell model on any crops that pass the technical checks."
                 elif specimen_type == SINGLE_CELL:
                     detail = "Confirm that each image shows one cropped red blood cell, then select Analyse Image."
                 else:
-                    detail = ("Choose the image type, then select Analyse Image. The AI model runs only on confirmed "
-                              "single-cell crops. Choose Unknown or other for a quality-only review.")
+                    detail = ("Choose Thin-film field for a full microscope view, or choose a single-cell crop. "
+                              "Choose Unknown or other for a quality-only review.")
                 outcome("Upload status", "Images received" if len(uploads) > 1 else "Image received", detail)
                 if len(qualities) == 1:
                     st.caption(next(iter(qualities.values())).status)
@@ -223,7 +264,8 @@ with st.container(key="mg-analysis"):
             selected = st.selectbox("Inspect image", range(len(reports)),
                                     format_func=lambda index: f"Image {reports[index]['image_number']}")
             report = reports[selected]
-            label = "AI analysis complete" if report["model_score"] is not None else "Image review complete"
+            field = report.get("field_analysis")
+            label = "AI analysis complete" if field or report["model_score"] is not None else "Image review complete"
             outcome(label, *explain_image_result(report))
             st.write(f"**Technical quality** · {report['image_quality']['status']}")
             st.write(report["clinical_referral"])
@@ -232,8 +274,12 @@ with st.container(key="mg-analysis"):
                 a, b = st.columns(2)
                 a.metric("Uncalibrated cell score", f"{score:.3f}")
                 b.metric("Model threshold", f"{report['decision_threshold']:.2f}")
+            if field:
+                a, b = st.columns(2)
+                a.metric("Candidate regions screened", f"{field['assessed']:,}")
+                b.metric("Regions flagged for review", f"{len(field['flagged']):,}")
             show_evidence(report)
-            st.caption("Species, stages, localisation and parasite burden are unavailable for this model.")
+            st.caption("Species, stages and parasite burden are unavailable from these models.")
 
 if cached:
     reports = cached["reports"]
@@ -242,11 +288,25 @@ if cached:
     st.subheader("Microscopy workstation")
     preview = cached["previews"][selected]
     figure = go.Figure(go.Image(source="data:image/png;base64," + b64encode(preview).decode("ascii")))
-    figure.update_layout(height=450, dragmode="pan", margin=dict(l=0, r=0, b=0, t=0))
+    field = report.get("field_analysis")
+    if field and field["flagged"]:
+        preview_width, preview_height = report["preview_dimensions_px"]
+        width, height = report["dimensions_px"]
+        figure.add_scatter(
+            x=[region["x"] * preview_width / width for region in field["flagged"]],
+            y=[region["y"] * preview_height / height for region in field["flagged"]],
+            mode="markers", name="Flagged region", marker=dict(symbol="circle-open", color="#00e5ba", size=15,
+                                                               line=dict(width=2)),
+            customdata=[region["score"] for region in field["flagged"]],
+            hovertemplate="Flagged region · uncalibrated score %{customdata:.3f}<extra></extra>",
+        )
+    figure.update_layout(height=450, dragmode="pan", margin=dict(l=0, r=0, b=0, t=0), showlegend=False)
     figure.update_xaxes(visible=False)
     figure.update_yaxes(visible=False)
     st.plotly_chart(figure, config={"displaylogo": False, "scrollZoom": True, "doubleClick": "reset"})
-    st.caption("Drag to pan. Scroll to zoom. Double-click to reset. The preview has no detection overlay.")
+    st.caption("Drag to pan. Scroll to zoom. Double-click to reset.")
+    if field and field["flagged"]:
+        st.caption("Teal rings mark candidate regions for review. Hover over a ring to see its model score.")
     if report["model_score"] is not None:
         with st.expander("Experimental model explanation"):
             st.caption("This measures sensitivity to masked tiles in the 224 × 224 model input. It is a score-attribution experiment, not a parasite location or a segmentation mask.")
@@ -278,5 +338,7 @@ if cached:
         st.page_link("pages/07_Research_Reports.py", label="Open specimen exports")
 
 with st.expander("Model scope and upload privacy"):
-    st.write("Model performance is based on a Bangladesh P. falciparum cell dataset. Images are processed in the active Streamlit server session. Use only de-identified research material. This app does not write uploads to disk or train on them.")
+    st.write("The cell and thin-smear field models use separate benchmarks. A microscope field covers part of a slide, "
+             "and the app cannot establish whole-slide coverage. Use only de-identified research material. "
+             "Images remain in the active Streamlit session and are not used for training.")
     source_line(NLM, RAJARAMAN)
