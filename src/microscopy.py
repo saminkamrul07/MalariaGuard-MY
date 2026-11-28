@@ -104,6 +104,55 @@ def analyze_image(image, quality, specimen_type, specimen_id, image_number, mode
     return report
 
 
+def explain_image_result(report):
+    """Translate a per-image report into a headline and plain-language interpretation."""
+    result = report["result"]
+    kind = report["supplied_specimen_type"]
+    if kind == "Non-microscopy image":
+        return ("Non-microscopy image",
+                "You marked this as a non-microscopy image. The app checked the file but did not run the AI model.")
+    if result == "Unsupported specimen":
+        if kind in {"Thin-film field", "Thick-film field"}:
+            return ("Full microscopy field",
+                    "You marked this as a full microscope field. The model can analyse one cropped red blood cell "
+                    "at a time, so it did not produce an AI result for this image.")
+        return ("Image type unconfirmed",
+                "The app checked the file and image quality. It needs a confirmed single-cell crop "
+                "before it can run the AI model.")
+    messages = {
+        "Cell classified as potentially parasitized": (
+            "Potentially parasitized cell",
+            "The model found a pattern in this cell similar to parasitized cells in its training data. "
+            "This is a research result for one cell and needs professional confirmation.",
+        ),
+        "Cell classified as uninfected": (
+            "Cell classified as uninfected",
+            "The model score was below its threshold for a parasitized cell. "
+            "This result applies to the submitted cell only. It cannot rule out malaria in a person.",
+        ),
+        "Indeterminate · review band": (
+            "Inconclusive AI result",
+            "The model score was close to the classification threshold. The app did not assign a cell class.",
+        ),
+        "Indeterminate · limited image quality": (
+            "Limited image quality",
+            "The image did not meet the app’s checks for cell analysis. "
+            "If you have a sharper, well-lit crop of one red blood cell, try that image.",
+        ),
+        "Insufficient image quality": (
+            "Image quality too low",
+            "The file opened, but the image was too small or had too little visible detail for the technical checks. "
+            "The AI model did not run.",
+        ),
+        "Inference unavailable · model files required": (
+            "AI model unavailable",
+            "The image passed the basic checks, but the app could not load the cell model. "
+            "Only the image quality checks are available.",
+        ),
+    }
+    return messages[result]
+
+
 def occlusion_effects(model, image, original_score, divisions=4):
     """Measure score change after masking tiles in model input space."""
     original = model_pixels(image)

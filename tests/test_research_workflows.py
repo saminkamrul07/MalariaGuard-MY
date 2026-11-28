@@ -7,7 +7,7 @@ import pytest
 from src.epidemiology import CASE_FIELDS, COMBINED_CAPITAL, DATA_DIR, load_boundaries, read_observations
 from src.exposure_assessment import Answers, EMERGENCY, LAB_POSITIVE, assess
 from src.geospatial import case_scene
-from src.microscopy import SINGLE_CELL, analyze_image, occlusion_effects, technical_quality
+from src.microscopy import SINGLE_CELL, analyze_image, explain_image_result, occlusion_effects, technical_quality
 from src.quantification import thick_density, thin_parasitaemia
 from src.reporting import report_pdf, results_csv
 
@@ -77,3 +77,21 @@ def test_warning_signs_override_low_exposure_and_reported_laboratory_results():
     assert result.urgent and result.clinical_message == LAB_POSITIVE
     result = assess(Answers(reported_positive_lab=True, warning_signs=("Difficulty breathing",)))
     assert result.urgent and result.clinical_message == EMERGENCY
+
+
+@pytest.mark.parametrize(("kind", "score", "headline", "detail"), [
+    (SINGLE_CELL, .85, "Potentially parasitized cell", "one cell"),
+    (SINGLE_CELL, .12, "Cell classified as uninfected", "cannot rule out malaria"),
+    (SINGLE_CELL, .51, "Inconclusive AI result", "close to the classification threshold"),
+    ("Non-microscopy image", None, "Non-microscopy image", "You marked this"),
+    ("Thick-film field", None, "Full microscopy field", "did not produce an AI result"),
+    ("Unknown or other", None, "Image type unconfirmed", "confirmed single-cell crop"),
+])
+def test_image_result_explains_the_actual_model_or_file_outcome(kind, score, headline, detail):
+    image = pixels()
+    bundle = (model_score(score), .5) if score is not None else (None, .5)
+    result = analyze_image(image, technical_quality(image), kind, "test", 1, bundle, metadata())
+    title, description = explain_image_result(result)
+    assert title == headline
+    assert detail in description
+    assert result["model_score"] == score

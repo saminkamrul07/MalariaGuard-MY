@@ -9,10 +9,10 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.classifier import CELL_LIMITATION, MANIFEST_FILENAME, MODEL_FILENAME, UNTRAINED, ModelError, load_model, model_metadata
-from src.microscopy import SINGLE_CELL, TYPES, analyze_image, occlusion_effects, technical_quality
+from src.microscopy import SINGLE_CELL, TYPES, analyze_image, explain_image_result, occlusion_effects, technical_quality
 from src.preprocessing import ImageValidationError, decode_image, model_pixels
 from src.references import NLM, RAJARAMAN
-from src.reporting import TITLE, report_pdf, results_csv
+from src.reporting import TITLE, report_pdf
 from src.ui import MODELS, evaluation_record, heading, source_line
 
 MAX_IMAGES = 6
@@ -31,7 +31,36 @@ def preview_png(image):
 
 def clear_uploads():
     st.session_state.pop("cell_analysis", None)
+    st.session_state.pop("cell_upload_checks", None)
     st.session_state["upload_generation"] = st.session_state.get("upload_generation", 0) + 1
+
+
+def outcome(label, title, description):
+    with st.container(key="mg-image-outcome"):
+        st.caption(label)
+        st.header(title)
+        st.write(description)
+
+
+def check_uploads(uploads, fingerprint):
+    prior = st.session_state.get("cell_upload_checks")
+    if prior and prior[0] == fingerprint:
+        return prior[1:]
+
+    qualities, failures = {}, {}
+    with st.status("Checking uploaded images", expanded=False) as status:
+        for number, upload in enumerate(uploads, 1):
+            status.update(label=f"Checking image {number} of {len(uploads)}")
+            try:
+                image = decode_image(upload.getvalue())
+            except ImageValidationError as exc:
+                failures[number] = str(exc)
+            else:
+                qualities[number] = technical_quality(image)
+        status.update(label=f"File checks complete · {len(qualities)} of {len(uploads)} readable",
+                      state="complete" if qualities else "error")
+    st.session_state["cell_upload_checks"] = (fingerprint, qualities, failures)
+    return qualities, failures
 
 
 heading("AI Detection", "Screen microscopy images for technical quality and analyse supported single-cell crops.")
@@ -63,19 +92,28 @@ with st.container(key="mg-analysis"):
             magnification = st.selectbox("Supplied total microscope magnification", ("Unknown", "400×", "600×", "1000×", "Other"))
             st.caption("Specimen type is supplied by you. The model and its evaluated threshold are fixed. A separate calculator accepts expert counts.")
             st.page_link("pages/07_Research_Reports.py", label="Open research reports and counts")
+        qualities, failures = {}, {}
+        fingerprint = None
         if len(uploads) > MAX_IMAGES:
             st.error(f"Choose no more than {MAX_IMAGES} images at a time.")
+        elif uploads:
+            fingerprint = tuple(sha256(upload.getbuffer()).hexdigest() for upload in uploads)
+            qualities, failures = check_uploads(uploads, fingerprint)
+            st.caption(f"Upload status · {len(qualities)} of {len(uploads)} files readable")
+            for number in range(1, len(uploads) + 1):
+                if number in failures:
+                    st.error(f"Image {number} · File rejected. {failures[number]}")
+                elif len(uploads) > 1:
+                    st.caption(f"Image {number} · {qualities[number].status}")
+        else:
+            st.session_state.pop("cell_upload_checks", None)
 
         classify = st.button("Analyse Image", type="primary", icon=":material/biotech:",
-                             disabled=not (0 < len(uploads) <= MAX_IMAGES and confirmed)
-                             or (specimen_type == SINGLE_CELL and signature is None))
+                             disabled=not (qualities and confirmed))
         if uploads:
             st.button("Clear specimen and reports", on_click=clear_uploads)
 
-    key = None
-    if 0 < len(uploads) <= MAX_IMAGES and confirmed:
-        key = (tuple(sha256(upload.getbuffer()).hexdigest() for upload in uploads),
-               signature, specimen_type, stain, magnification)
+    key = (fingerprint, signature, specimen_type, stain, magnification) if qualities and confirmed else None
     cached = st.session_state.get("cell_analysis")
     if cached and cached["key"] != key:
         if uploads:
@@ -87,24 +125,23 @@ with st.container(key="mg-analysis"):
         if classify:
             reports, previews = [], []
             specimen_id = uuid4().hex[:12]
-            if key is None:
-                st.stop()
-            with st.status("Validating microscopy files and checking image quality", expanded=True) as status:
+            with st.status("Preparing the analysis", expanded=True) as status:
                 bundle, version = None, None
-                for number, upload in enumerate(uploads, 1):
-                    try:
-                        image = decode_image(upload.getvalue())
-                    except ImageValidationError as exc:
-                        st.error(f"Image {number} · {exc}")
-                        continue
-                    quality = technical_quality(image)
-                    if specimen_type == SINGLE_CELL and quality.status == "Passed basic technical checks" and bundle is None:
+                attempted_load = False
+                for number, quality in qualities.items():
+                    image = decode_image(uploads[number - 1].getvalue())
+                    candidate = specimen_type == SINGLE_CELL and quality.status == "Passed basic technical checks"
+                    if candidate and signature is not None and not attempted_load:
                         status.update(label="Loading the local cell model")
+                        attempted_load = True
                         try:
                             bundle, version = cached_model(MODELS, signature)
                         except ModelError as exc:
                             st.error(str(exc))
-                    status.update(label=f"Applying specimen routing to image {number}")
+                    if candidate and bundle is not None:
+                        status.update(label=f"Running the AI cell model · Image {number} of {len(uploads)}")
+                    else:
+                        status.update(label=f"Preparing image quality findings · Image {number} of {len(uploads)}")
                     try:
                         report = analyze_image(
                             image, quality, specimen_type, specimen_id, number, bundle,
@@ -129,15 +166,34 @@ with st.container(key="mg-analysis"):
                 status.update(label=f"Prepared {len(reports)} of {len(uploads)} image reports",
                               state="complete" if reports else "error", expanded=len(reports) != len(uploads))
 
-        if not cached:
-            st.info("Upload microscopy images, supply the image type and run the analysis.")
+        if cached is None:
+            if classify:
+                outcome("Analysis status", "Analysis unavailable", "The app could not finish an image report. See the error shown above.")
+            elif len(uploads) > MAX_IMAGES:
+                outcome("Upload status", "Too many images", f"Remove images until the batch has {MAX_IMAGES} files or fewer.")
+            elif failures and not qualities:
+                outcome("Upload status", "Unreadable image", "The app could not open the uploaded file. Choose a readable image in a supported format.")
+            elif qualities:
+                if specimen_type == SINGLE_CELL and confirmed:
+                    detail = "Select Analyse Image to run the cell model on any crops that pass the technical checks."
+                elif specimen_type == SINGLE_CELL:
+                    detail = "Confirm that each image shows one cropped red blood cell, then select Analyse Image."
+                else:
+                    detail = ("Choose the image type, then select Analyse Image. The AI model runs only on confirmed "
+                              "single-cell crops. Choose Unknown or other for a quality-only review.")
+                outcome("Upload status", "Images received" if len(uploads) > 1 else "Image received", detail)
+                if len(qualities) == 1:
+                    st.caption(next(iter(qualities.values())).status)
+            else:
+                outcome("Upload status", "Waiting for an image", "Upload an image to see its file and quality checks here.")
         else:
             reports = cached["reports"]
             st.caption(f"Anonymous specimen {reports[0]['specimen_id']} · Reports for {len(reports)} of {cached['submitted']} submitted images")
             selected = st.selectbox("Inspect image", range(len(reports)),
                                     format_func=lambda index: f"Image {reports[index]['image_number']}")
             report = reports[selected]
-            st.markdown(f"**Research result** · {report['result']}")
+            label = "AI analysis complete" if report["model_score"] is not None else "Image review complete"
+            outcome(label, *explain_image_result(report))
             st.write(f"**Technical quality** · {report['image_quality']['status']}")
             st.write(report["clinical_referral"])
             score = report["model_score"]

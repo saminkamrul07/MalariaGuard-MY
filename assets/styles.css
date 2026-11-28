@@ -236,3 +236,15 @@
 @media(max-width:740px) {
   .st-key-dock-reports, .st-key-dock-resources {display:none !important}
 }
+
+.st-key-mg-image-outcome {
+  background: var(--mg-soft);
+  border: 1px solid var(--mg-border);
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 30px);
+}
+.st-key-mg-image-outcome [data-testid="stHeading"] h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.07;
+  overflow-wrap: anywhere;
+}
