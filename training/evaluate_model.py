@@ -9,7 +9,8 @@ import matplotlib
 import numpy as np
 import pandas as pd
 from sklearn.metrics import (
-    accuracy_score, confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score, roc_curve,
+    accuracy_score, auc, brier_score_loss, confusion_matrix, f1_score, precision_recall_curve,
+    precision_score, recall_score, roc_auc_score, roc_curve,
 )
 
 from src.classifier import file_digest, load_model, model_metadata
@@ -19,21 +20,48 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
+def extended_metrics(labels, scores, sensitivity, specificity):
+    precision, recall, _ = precision_recall_curve(labels, scores)
+    bins = np.minimum((scores * 10).astype(int), 9)
+    calibration_error = 0.0
+    for index in range(10):
+        member = bins == index
+        if member.any():
+            calibration_error += member.mean() * abs(scores[member].mean() - labels[member].mean())
+    predictive_values = []
+    for prevalence in (.01, .05, .10):
+        true_positive = sensitivity * prevalence
+        true_negative = specificity * (1 - prevalence)
+        positive = true_positive + (1 - specificity) * (1 - prevalence)
+        negative = true_negative + (1 - sensitivity) * prevalence
+        predictive_values.append({"assumed_cell_prevalence": prevalence,
+                                  "ppv": true_positive / positive, "npv": true_negative / negative})
+    return {
+        "balanced_accuracy": (sensitivity + specificity) / 2,
+        "pr_auc": float(auc(recall, precision)),
+        "brier_score": float(brier_score_loss(labels, scores)),
+        "ece_10_equal_width": float(calibration_error),
+        "predictive_values": predictive_values,
+    }
+
+
 def metrics_for(labels, scores, threshold):
     predictions = scores >= threshold
     tn, fp, fn, tp = confusion_matrix(labels, predictions, labels=[0, 1]).ravel()
     sensitivity = float(recall_score(labels, predictions, zero_division=0))
+    specificity = float(tn / (tn + fp))
     return {
         "test_images": int(len(labels)),
         "threshold": threshold,
         "accuracy": float(accuracy_score(labels, predictions)),
         "sensitivity": sensitivity,
-        "specificity": float(tn / (tn + fp)),
+        "specificity": specificity,
         "precision": float(precision_score(labels, predictions, zero_division=0)),
         "recall": sensitivity,
         "f1": float(f1_score(labels, predictions, zero_division=0)),
         "roc_auc": float(roc_auc_score(labels, scores)),
         "confusion_matrix": [[int(tn), int(fp)], [int(fn), int(tp)]],
+        **extended_metrics(labels, scores, sensitivity, specificity),
     }
 
 

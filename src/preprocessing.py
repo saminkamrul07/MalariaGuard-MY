@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 IMAGE_SIZE = (224, 224)
-FORMATS = {"PNG", "JPEG"}
+FORMATS = {"PNG", "JPEG", "TIFF", "WEBP"}
 MAX_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 
@@ -17,7 +17,7 @@ class ImageValidationError(ValueError):
 
 def decode_image(data: bytes) -> Image.Image:
     if not data or len(data) > MAX_BYTES:
-        raise ImageValidationError("Choose a PNG or JPEG file under 8 MB.")
+        raise ImageValidationError("Choose a PNG, JPEG, single-frame TIFF or WebP file of up to 8 MB.")
     try:
         with Image.open(BytesIO(data), formats=sorted(FORMATS)) as image:
             if image.width * image.height > MAX_PIXELS:
@@ -26,9 +26,13 @@ def decode_image(data: bytes) -> Image.Image:
                 raise ImageValidationError("Choose a single-frame image.")
             image.verify()
         with Image.open(BytesIO(data), formats=sorted(FORMATS)) as image:
-            return ImageOps.exif_transpose(image).convert("RGB")
-    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
-        raise ImageValidationError("This file is not a readable PNG or JPEG image.") from exc
+            decoded = ImageOps.exif_transpose(image).convert("RGB")
+            decoded.info.clear()
+            return decoded
+    except ImageValidationError:
+        raise
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, OverflowError, Image.DecompressionBombError) as exc:
+        raise ImageValidationError("This file is not a readable PNG, JPEG, single-frame TIFF or WebP image.") from exc
 
 
 def model_pixels(image: Image.Image) -> np.ndarray:

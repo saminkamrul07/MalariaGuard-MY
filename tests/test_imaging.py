@@ -21,7 +21,7 @@ def image_bytes(mode="L", image_format="PNG", size=(16, 24)):
     return output.getvalue()
 
 
-@pytest.mark.parametrize("format_name", ["PNG", "JPEG"])
+@pytest.mark.parametrize("format_name", ["PNG", "JPEG", "TIFF", "WEBP"])
 def test_preprocessing(format_name):
     image = decode_image(image_bytes(image_format=format_name))
     pixels = model_pixels(image)
@@ -35,6 +35,27 @@ def test_preprocessing(format_name):
 def test_rejects_invalid_content(raw):
     with pytest.raises(ImageValidationError):
         decode_image(raw)
+
+
+def test_decode_respects_orientation_and_removes_metadata():
+    output = io.BytesIO()
+    image = Image.new("RGB", (60, 80))
+    exif = image.getexif()
+    exif[274] = 6
+    exif[270] = "private description"
+    image.save(output, format="JPEG", exif=exif)
+    decoded = decode_image(output.getvalue())
+    assert decoded.size == (80, 60)
+    assert not decoded.info
+    assert not decoded.getexif()
+
+
+def test_multiframe_tiff_is_rejected():
+    output = io.BytesIO()
+    image = Image.new("RGB", (80, 80))
+    image.save(output, format="TIFF", save_all=True, append_images=[image.copy()])
+    with pytest.raises(ImageValidationError, match="single-frame"):
+        decode_image(output.getvalue())
 
 
 def test_pixels_limit():

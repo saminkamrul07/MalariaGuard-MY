@@ -69,6 +69,22 @@ with metrics:
                 column.metric(label, f"{result[key]:.3f}" if key in {"roc_auc", "f1"}
                               else str(result[key]) if key == "best_epoch" else f"{result[key]:.1%}", border=True)
         st.caption("Sensitivity and recall are the same measure for the parasitized class. These results come from an internal cell-level benchmark.")
+        if "balanced_accuracy" in result:
+            with st.expander("Additional held-out metrics and prevalence assumptions"):
+                st.markdown(
+                    f"**Balanced accuracy** {result['balanced_accuracy']:.1%}  \n"
+                    f"**Area under the precision–recall curve** {result['pr_auc']:.3f}  \n"
+                    f"**Brier score** {result['brier_score']:.3f}  \n"
+                    f"**Expected calibration error (10 equal-width bins)** {result['ece_10_equal_width']:.3f}"
+                )
+                estimates = pd.DataFrame([
+                    {"Assumed parasitized-cell prevalence": f"{row['assumed_cell_prevalence']:.0%}",
+                     "Positive predictive value": f"{row['ppv']:.1%}",
+                     "Negative predictive value": f"{row['npv']:.1%}"}
+                    for row in result["predictive_values"]
+                ])
+                st.dataframe(estimates, hide_index=True, use_container_width=True)
+                st.caption("Illustrative cell-level calculations assume the benchmark sensitivity and specificity transport to a different cell prevalence. These are not patient-level estimates. The deployed review band and technical screening are separate from the baseline threshold evaluation.")
         for name, title in (("learning_curves.png", "Training and validation curves"),
                             ("confusion_matrix.png", "Confusion matrix"),
                             ("roc_curve.png", "Receiver operating characteristic")):

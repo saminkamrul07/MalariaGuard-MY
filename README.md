@@ -6,10 +6,12 @@ MalariaGuard MY is an undergraduate biomedical sciences research portfolio proje
 
 ## What you can explore
 
-- **AI Detection** previews a cropped thin-smear cell image and runs the supplied MobileNetV2 when the local model files are present.
-- **Exposure Assessment** reviews recent travel, outdoor activity and bite protection. Fever after possible exposure triggers a recommendation to seek prompt medical assessment.
+- **AI Detection** validates batches of up to six images, screens technical quality, and runs the bundled MobileNetV2 on user-confirmed single-cell crops. An experimental occlusion view shows changes in the model score from masking image tiles.
+- **Exposure Assessment** walks through ten questions in English or Bahasa Melayu and shows emergency guidance immediately when serious warning signs are selected.
 - **Prevention Centre** gives actions, rationales and primary sources for general or questionnaire-matched guidance.
-- **Epidemiological Dashboard** shows annual and state notification counts, an interactive state map, human and zoonotic categories, and historical species and *P. knowlesi* views.
+- **Epidemiological Dashboard** shows annual and state notification counts, interactive 2D and 3D state views, human and zoonotic categories, and historical species and *P. knowlesi* views.
+- **Research Reports** exports a session specimen as PDF, JSON or CSV and provides a separate calculator for independently supplied microscopy counts.
+- **Scientific Resources** covers lifecycle, morphology, film types and knowlesi ecology with linked references.
 - **Research and Methodology** includes the study design, actual benchmark metrics, curves, a confusion matrix, error examples and limitations.
 
 ![MalariaGuard MY overview](assets/screenshots/overview.jpg)
@@ -30,21 +32,23 @@ py -3.12 -m venv .venv
 
 Open the local address printed by Streamlit, usually `http://localhost:8501`. Press **Ctrl+C** in the terminal to stop the app. On Linux or macOS, create the environment with `python3.12 -m venv .venv` and use `.venv/bin/python` in place of the Windows path.
 
-The project ZIP includes the model and its manifest. If you clone only the Git source, install the model pair in `models/` or run the training steps below. The other modules are available directly from the source checkout.
+The V2 branch and its GitHub ZIP include the model and its manifest. Other checkouts need the matching pair under `models/` for inference. The application can read bundled surveillance data and run local inference offline after dependencies have been installed.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Input[Microscopy crop] --> Image[Pillow validation and resize]
-    Image --> ML[Keras MobileNetV2]
-    ML --> AI[Cell score and label]
+    Input[Microscopy images] --> Image[Pillow validation and technical quality checks]
+    Image --> Route[User-declared specimen type]
+    Route --> ML[Keras MobileNetV2 for single cells]
+    Route --> Report[Session-only research reports]
+    ML --> Report
     Answers[Exposure questionnaire] --> Rules[Python exposure rules]
     Rules --> Guidance[Source-linked prevention]
     Sources[DOSM, MOH and published studies] --> Data[Versioned CSV and GeoJSON]
     Data --> Dashboard[Plotly surveillance views]
     Bench[Training and held-out evaluation] --> Research[Methods, metrics and figures]
-    AI --> UI[Streamlit]
+    Report --> UI[Streamlit]
     Guidance --> UI
     Dashboard --> UI
     Research --> UI
@@ -82,6 +86,7 @@ python -m pytest -q
 
 Install the model bundle and run the dataset acquisition step to exercise the real-cell tests. Tests that need those files skip if the required files are absent. The test set contains authored integration examples selected after benchmark evaluation. Those examples verify the upload pipeline and class labels and are not an independent estimate of accuracy.
 
+- [V2 release notes, source review and limitations](docs/RESEARCH_V2.md)
 - [Scientific project report](docs/PROJECT_REPORT.md)
 - [Methodology](docs/METHODOLOGY.md)
 - [Model card](docs/MODEL_CARD.md)

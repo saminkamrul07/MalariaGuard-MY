@@ -4,6 +4,16 @@ from dataclasses import dataclass
 
 from src.references import CDC_TRAVEL, FORNACE, GRIGG, KKM, Reference
 
+EMERGENCY = (
+    "Your reported symptoms may indicate a serious medical condition. Seek emergency medical attention immediately. "
+    "Do not wait for AI analysis or further questionnaire results."
+)
+
+LAB_POSITIVE = (
+    "If a qualified laboratory reported a positive malaria result, contact the clinician or laboratory "
+    "promptly today to arrange care and follow their instructions."
+)
+
 FEVER_EXPOSURE = (
     "Seek prompt professional medical assessment today. Tell the clinician about your fever, recent travel, "
     "and forest, rural or other outdoor exposure. Malaria can become severe and requires clinical testing."
@@ -39,6 +49,10 @@ class Answers:
     fever: bool = False
     chills: bool = False
     headache: bool = False
+    other_symptoms: bool = False
+    warning_signs: tuple[str, ...] = ()
+    vulnerability: tuple[str, ...] = ()
+    reported_positive_lab: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,10 +93,14 @@ def assess(answers: Answers) -> Assessment:
     )
     findings = tuple(Finding(title, detail, source) for active, title, detail, source in rules if active)
     possible_exposure = bool(findings or answers.visited_states)
-    if answers.fever:
+    if answers.warning_signs:
+        message = EMERGENCY
+    elif answers.reported_positive_lab:
+        message = LAB_POSITIVE
+    elif answers.fever:
         message = FEVER_EXPOSURE if possible_exposure else FEVER_UNCLEAR
-    elif answers.chills or answers.headache:
+    elif answers.chills or answers.headache or answers.other_symptoms:
         message = SYMPTOMS_EXPOSURE if possible_exposure else SYMPTOMS_UNCLEAR
     else:
         message = NO_SYMPTOMS
-    return Assessment(answers, findings, message, urgent=answers.fever)
+    return Assessment(answers, findings, message, urgent=bool(answers.fever or answers.warning_signs or answers.reported_positive_lab))

@@ -18,6 +18,27 @@
       2682
     ]
   ],
+  "balanced_accuracy": 0.9411369821793332,
+  "pr_auc": 0.9872199920279975,
+  "brier_score": 0.049613409865788556,
+  "ece_10_equal_width": 0.03386031509238544,
+  "predictive_values": [
+    {
+      "assumed_cell_prevalence": 0.01,
+      "ppv": 0.1999362209327887,
+      "npv": 0.9991555441720097
+    },
+    {
+      "assumed_cell_prevalence": 0.05,
+      "ppv": 0.5656163380268912,
+      "npv": 0.9956155301221177
+    },
+    {
+      "assumed_cell_prevalence": 0.1,
+      "ppv": 0.7332553645641571,
+      "npv": 0.9907887706551385
+    }
+  ],
   "test_patients": 30,
   "errors": [
     {
@@ -43,12 +64,12 @@
     {
       "reference_label": 1,
       "predicted_label": 0,
-      "score": 0.014787206426262856
+      "score": 0.014787164516746998
     },
     {
       "reference_label": 1,
       "predicted_label": 0,
-      "score": 0.02219444140791893
+      "score": 0.02219437062740326
     }
   ],
   "model_sha256": "988eac06a4841c33a78ed3d52858ef852f1000f737aaca517258cf4bf54eb671",
